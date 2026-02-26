@@ -30,3 +30,16 @@ func (s *UserService) GetUser(ctx context.Context, id string) (*user.User, error
 	}
 	return s.repo.FindByID(ctx, id)
 }
+
+// CreateUser は User 作成ユースケースです。
+// handler から受けた入力をドメインルールに通し、repository へ保存します。
+func (s *UserService) CreateUser(ctx context.Context, id, name string) (*user.User, error) {
+	u, err := user.New(id, name)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.Save(ctx, u); err != nil {
+		return nil, err
+	}
+	return u, nil
+}

@@ -13,4 +13,5 @@ import "context"
 // - Go はメソッドが一致すれば自動で使えるため、implements 宣言は不要です。
 type Repository interface {
 	FindByID(ctx context.Context, id string) (*User, error)
+	Save(ctx context.Context, u *User) error
 }

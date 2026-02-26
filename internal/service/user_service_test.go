@@ -17,12 +17,20 @@ import (
 // - 速くて壊れにくいテストになる
 type fakeUserRepository struct {
 	findByIDFn func(ctx context.Context, id string) (*user.User, error)
+	saveFn     func(ctx context.Context, u *user.User) error
 }
 
 // FindByID は user.Repository の契約を満たします。
 // fake でも本物でも、service 側から見れば "同じメニュー表" です。
 func (f *fakeUserRepository) FindByID(ctx context.Context, id string) (*user.User, error) {
 	return f.findByIDFn(ctx, id)
+}
+
+func (f *fakeUserRepository) Save(ctx context.Context, u *user.User) error {
+	if f.saveFn == nil {
+		return nil
+	}
+	return f.saveFn(ctx, u)
 }
 
 func TestUserService_GetUser_Success(t *testing.T) {
@@ -75,5 +83,25 @@ func TestUserService_GetUser_ValidationError(t *testing.T) {
 	_, err := svc.GetUser(context.Background(), "")
 	if err == nil {
 		t.Fatal("expected validation error but got nil")
+	}
+}
+
+func TestUserService_CreateUser_Success(t *testing.T) {
+	repo := &fakeUserRepository{
+		saveFn: func(_ context.Context, u *user.User) error {
+			if u.ID != "u-2" || u.Name != "Hanako" {
+				t.Fatalf("unexpected payload: %+v", u)
+			}
+			return nil
+		},
+	}
+
+	svc := NewUserService(repo)
+	got, err := svc.CreateUser(context.Background(), "u-2", "Hanako")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got.ID != "u-2" || got.Name != "Hanako" {
+		t.Fatalf("unexpected user: %+v", got)
 	}
 }
