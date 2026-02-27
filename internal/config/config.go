@@ -9,6 +9,10 @@ type Settings struct {
 	AppVersion string
 	APIPrefix  string
 	Port       string
+	LogLevel   string
+	LogFormat  string
+	LogOutput  string
+	LogFile    string
 }
 
 func getEnv(key, fallback string) string {
@@ -24,5 +28,9 @@ func Load() Settings {
 		AppVersion: getEnv("APP_VERSION", "0.1.0"),
 		APIPrefix:  getEnv("API_PREFIX", "/api"),
 		Port:       getEnv("APP_PORT", "8000"),
+		LogLevel:   getEnv("LOG_LEVEL", "info"),
+		LogFormat:  getEnv("LOG_FORMAT", "json"),
+		LogOutput:  getEnv("LOG_OUTPUT", "stdout"),
+		LogFile:    getEnv("LOG_FILE_PATH", "/workspace/logs/app.log"),
 	}
 }

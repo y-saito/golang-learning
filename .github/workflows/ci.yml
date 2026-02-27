@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    name: Format Lint Test Build (Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Format check (Docker)
+        run: docker compose run --rm qa 'UNFORMATTED=$(/usr/local/go/bin/gofmt -l .); if [ -n "$UNFORMATTED" ]; then echo "$UNFORMATTED"; exit 1; fi'
+      - name: Lint (Docker)
+        run: docker compose run --rm qa 'golangci-lint run'
+      - name: Vet (Docker)
+        run: docker compose run --rm qa '/usr/local/go/bin/go vet ./...'
+      - name: Test (Docker)
+        run: docker compose run --rm qa '/usr/local/go/bin/go test -race -cover ./...'
+      - name: Build (Docker)
+        run: docker compose run --rm qa '/usr/local/go/bin/go build ./...'

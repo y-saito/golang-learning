@@ -2,6 +2,7 @@ services:
   app:
     build:
       context: .
+      dockerfile: Dockerfile
     container_name: go-learning-app
     working_dir: /workspace
     volumes:
@@ -12,6 +13,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  qa:
+    build:
+      context: .
+      dockerfile: Dockerfile.qa
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+    entrypoint: ["/bin/sh", "-c"]
 
   db:
     image: postgres:16-alpine

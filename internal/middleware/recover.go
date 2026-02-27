@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 )
 
@@ -16,7 +16,7 @@ func Recoverer(next http.Handler) http.Handler {
 			// recover() は panic 中でのみ値を返します（通常時は nil）。
 			if rec := recover(); rec != nil {
 				// 監視向けにログへ記録します。まず原因追跡を可能にします。
-				log.Printf("panic recovered: %v", rec)
+				slog.Error("panic recovered", "panic", rec)
 				// クライアントへは内部詳細を見せず、固定メッセージを返します。
 				// セキュリティ観点でスタックトレースを外へ出さない方針です。
 				w.Header().Set("Content-Type", "application/json")

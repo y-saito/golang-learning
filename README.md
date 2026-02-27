@@ -9,6 +9,25 @@
 - DB あり構成を標準にする（Prisma / Eloquent + PostgreSQL の感覚に寄せる）
 - まずは API サーバ起動とヘルスチェックを最初のゴールにする
 
+## 基本設定（.env）
+
+- `APP_NAME`: アプリ名（例: `golang-learning`）
+- `APP_VERSION`: バージョン（例: `0.1.0`）
+- `API_PREFIX`: API プレフィックス（例: `/api`）
+- `APP_PORT`: アプリポート（例: `8000`）
+- `LOG_LEVEL`: `debug | info | warn | error`
+- `LOG_FORMAT`: `json | text`
+- `LOG_OUTPUT`: `stdout | file`
+- `LOG_FILE_PATH`: `LOG_OUTPUT=file` 時の出力先（例: `/workspace/logs/app.log`）
+
+開発向けの推奨例:
+
+```env
+LOG_LEVEL=debug
+LOG_FORMAT=json
+LOG_OUTPUT=stdout
+```
+
 ## Node.js / PHP / Go の対応表
 
 - `express` の `app.get('/api/health')` ⇔ Laravel の `Route::get('/api/health')` ⇔ Go の `http.HandleFunc("/api/health", ...)`
@@ -54,6 +73,43 @@ docker compose run --rm app /usr/local/go/bin/go run ./cmd/api
 
 ```bash
 docker compose run --rm app /usr/local/go/bin/go mod tidy
+```
+
+- フォーマット確認（Prettier / Pint 相当）
+
+```bash
+docker compose run --rm qa 'UNFORMATTED=$(gofmt -l .); if [ -n "$UNFORMATTED" ]; then echo "$UNFORMATTED"; exit 1; fi'
+```
+
+- Lint（ESLint / PHPStan 相当）
+
+```bash
+docker compose run --rm qa 'golangci-lint run'
+```
+
+- テスト・ビルド（Jest/PHPUnit + build 相当）
+
+```bash
+docker compose run --rm qa 'go vet ./... && go test -race -cover ./... && go build ./...'
+```
+
+- Debug ログ有効化（Node.js の `DEBUG` / PHP の `APP_DEBUG` 相当）
+
+```bash
+docker compose run --rm -e LOG_LEVEL=debug app
+```
+
+- ファイル出力でログ確認（本番想定）
+
+```bash
+docker compose run --rm -e LOG_OUTPUT=file -e LOG_FILE_PATH=/workspace/logs/app.log app
+tail -f logs/app.log
+```
+
+- ログ形式をテキストへ切替
+
+```bash
+docker compose run --rm -e LOG_FORMAT=text app
 ```
 
 - DB 接続確認
@@ -142,5 +198,3 @@ m["1"].Name = "Jiro"
 - map[string]user.User でも動くけど、**「書き換えが面倒」**になる。
 - map[string]*user.User なら、「楽に書き換えられるし効率もいい」。
 - 取得するときは val, ok := m[key] で、存在チェックを忘れずに！
-
-
