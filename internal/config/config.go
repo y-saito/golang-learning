@@ -13,6 +13,7 @@ type Settings struct {
 	LogFormat  string
 	LogOutput  string
 	LogFile    string
+	JWTSecret  string
 }
 
 func getEnv(key, fallback string) string {
@@ -32,5 +33,6 @@ func Load() Settings {
 		LogFormat:  getEnv("LOG_FORMAT", "json"),
 		LogOutput:  getEnv("LOG_OUTPUT", "stdout"),
 		LogFile:    getEnv("LOG_FILE_PATH", "/workspace/logs/app.log"),
+		JWTSecret:  getEnv("JWT_SECRET", "dev-jwt-secret"),
 	}
 }

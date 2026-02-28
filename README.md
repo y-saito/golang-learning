@@ -19,6 +19,7 @@
 - `LOG_FORMAT`: `json | text`
 - `LOG_OUTPUT`: `stdout | file`
 - `LOG_FILE_PATH`: `LOG_OUTPUT=file` 時の出力先（例: `/workspace/logs/app.log`）
+- `JWT_SECRET`: JWT 署名検証キー（例: `dev-jwt-secret`）
 
 開発向けの推奨例:
 
@@ -28,12 +29,96 @@ LOG_FORMAT=json
 LOG_OUTPUT=stdout
 ```
 
+Guard の動作確認例:
+
+```bash
+curl -i \
+  -H 'Authorization: Bearer <role=admin の JWT>' \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"u-1","name":"Taro"}' \
+  http://127.0.0.1:8000/api/users
+```
+
+- `Authorization` が不正/未指定: `401 unauthorized`
+- JWT の `role` claim が不足（例: `reader` で POST）: `403 forbidden`
+
+JWT claims の想定:
+- `sub`: ユーザーID
+- `role`: `admin` または `reader`
+- `exp`: 有効期限（期限切れは 401）
+
+Session 方式（オプション）:
+- JWT の代わりに `session_id` Cookie + Redis などのセッションストアで同じ Guard を実装可能。
+- Node.js の `express-session`、PHP の Laravel Session 認証に近い方式。
+
 ## Node.js / PHP / Go の対応表
 
 - `express` の `app.get('/api/health')` ⇔ Laravel の `Route::get('/api/health')` ⇔ Go の `http.HandleFunc("/api/health", ...)`
 - `process.env` / `.env` ⇔ `env()` / `.env` ⇔ `os.Getenv()` / `.env.example`
 - `docker compose run --rm api npm run dev` ⇔ `docker compose run --rm app php artisan serve` ⇔ `docker compose run --rm app /usr/local/go/bin/go run ./cmd/api`
 - `nodemon` / `artisan serve` で開発サーバ ⇔ Go は `go run` で最小起動（必要なら後でホットリロード導入）
+
+## 2026-02-27時点のGoフレームワーク現状
+
+GoのWeb開発は、次の2系統に大きく分かれます。
+
+- 軽量型（標準 `net/http` ベース、API中心）
+- フルスタック型（ORM/CLI/生成機能などを同梱）
+
+Node.js / PHP の経験者向けに、近い立ち位置で整理すると次のとおりです。
+
+### 1) Node.js (Express) に近い軽量・高速系
+
+- `Fiber`
+  - Node.js比較: Express に近い書き味
+  - 特徴: `fasthttp` ベースで高速、ミドルウェア構成が分かりやすい
+- `Gin`
+  - Node.js比較: Express ライク（よりGoらしい型設計）
+  - 特徴: 利用者が多く情報量が多い、REST API の定番
+- `Echo`
+  - Node.js比較: Fastify/Koa に近いモダンな設計感
+  - 特徴: バインディング/バリデーション/エラーハンドリングのバランスが良い
+- `Chi`
+  - Node.js比較: Express の Router を軽量にした感覚
+  - 特徴: `net/http` との相性が高く、Go本来の設計を学びやすい
+
+### 2) PHP (Laravel) に近いフルスタック系
+
+- `Beego`
+  - PHP比較: Laravel/CodeIgniter に近いオールインワン志向
+  - 特徴: ORM、ログ、ドキュメント生成などをまとめて扱える
+- `Buffalo`
+  - PHP比較: Laravel + Rails 的な規約重視
+  - 特徴: Web開発のフルサイクルを一体で扱いやすい
+
+### 3) クラウドネイティブ/マイクロサービス指向
+
+- `Encore`
+  - Node.js比較: NestJS 的な構造化 + インフラ自動化を強めた方向性
+  - 特徴: 分散運用を前提にした開発体験を提供
+- `go-zero`
+  - Node.js/PHP比較: フレームワークというより大規模サービス基盤寄り
+  - 特徴: コード生成やマイクロサービス運用機能が強い
+
+### クイック比較
+
+| フレームワーク | カテゴリ | Node/PHPで近いもの | 主な特徴 |
+| --- | --- | --- | --- |
+| Fiber | 軽量 | Express (Node) | Expressライク、非常に高速 |
+| Gin | 軽量 | Express (Node) | 普及率が高く情報が多い |
+| Echo | 中量 | Fastify/Koa (Node) | 拡張性と記述性のバランス |
+| Chi | 軽量 | Express Router (Node) | `net/http` 親和性が高い |
+| Beego | フルスタック | Laravel (PHP) | 機能同梱型 |
+| Buffalo | フルスタック | Laravel/Rails | 規約重視の開発体験 |
+| Encore | メタフレームワーク | NestJS (Node) | インフラ統合志向 |
+| go-zero | マイクロサービス基盤 | - | 大規模分散向け |
+
+### 選び方（Node.js / PHP経験者向け）
+
+1. Express経験が強い: `Fiber` または `Gin`
+2. Laravel経験が強い: `Beego` または `Buffalo`
+3. Goの基本設計を身につけたい: `Chi` + `net/http`
+4. 分散システムを前提にしたい: `Encore` / `go-zero`
 
 ## 起動手順
 
