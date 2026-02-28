@@ -9,6 +9,7 @@ type Settings struct {
 	AppVersion string
 	APIPrefix  string
 	Port       string
+	GRPCPort   string
 	LogLevel   string
 	LogFormat  string
 	LogOutput  string
@@ -29,6 +30,7 @@ func Load() Settings {
 		AppVersion: getEnv("APP_VERSION", "0.1.0"),
 		APIPrefix:  getEnv("API_PREFIX", "/api"),
 		Port:       getEnv("APP_PORT", "8000"),
+		GRPCPort:   getEnv("GRPC_PORT", "50051"),
 		LogLevel:   getEnv("LOG_LEVEL", "info"),
 		LogFormat:  getEnv("LOG_FORMAT", "json"),
 		LogOutput:  getEnv("LOG_OUTPUT", "stdout"),

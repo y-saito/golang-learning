@@ -21,6 +21,10 @@
 - panic 回復ミドルウェアで 500 JSON 変換
 - ドメインの NotFound エラーを handler で HTTP 404 に変換
 
+6. gRPC入口を追加した
+- `cmd/grpc/main.go` を追加し、サービス間通信向けの入口を用意
+- gRPC でも `internal/service/*` と `internal/repository/*` を共通利用
+
 ## 3. 分割単位と役割
 1. 起動入口
 - `cmd/api/main.go`
@@ -71,60 +75,81 @@
 ### 4-1. 構造図（依存関係）
 ```mermaid
 flowchart TD
-    A["main"] --> B["httpapp.NewServer"]
-    B --> C["NewRootHandler"]
-    C --> D["BuildContainer"]
-    C --> E["RegisterRoutes"]
-    C --> F["Recoverer"]
+    subgraph REST専用
+      A["cmd/api/main.go"] --> B["httpapp.NewServer"]
+      B --> C["NewRootHandler"]
+      C --> D["RegisterRoutes + Recoverer/Auth/Role"]
+      D --> E["HTTP Handlers"]
+    end
 
-    D --> G["AccountContainer"]
-    D --> H["CatalogContainer"]
-    D --> I["SalesContainer"]
+    subgraph gRPC専用
+      G1["cmd/grpc/main.go"] --> G2["grpcapp.NewServer"]
+      G2 --> G3["gRPC Services"]
+    end
 
-    G --> J["UserModule"]
-    H --> K["ProductModule"]
-    I --> L["OrderModule"]
+    subgraph 共通ユースケース層
+      U1["UserService"]
+      U2["ProductService"]
+      U3["OrderService"]
+    end
 
-    J --> M["UserHandler"]
-    J --> N["UserService"]
-    J --> O["UserRepository(memory)"]
+    subgraph 共通永続化層
+      R1["UserRepository(memory/postgres)"]
+      R2["ProductRepository(memory/postgres)"]
+      R3["OrderRepository(memory/postgres)"]
+    end
 
-    K --> P["ProductHandler"]
-    K --> Q["ProductService"]
-    K --> R["ProductRepository(memory)"]
+    E --> U1
+    E --> U2
+    E --> U3
 
-    L --> S["OrderHandler"]
-    L --> T["OrderService"]
-    L --> U["OrderRepository(memory)"]
+    G3 --> U1
+    G3 --> U2
+    G3 --> U3
+
+    U1 --> R1
+    U2 --> R2
+    U3 --> R3
 ```
 
 凡例:
-- A: `/Users/saito_jp/dev/ide_workspace/golang-learning/cmd/api/main.go`
-- B〜I: `/Users/saito_jp/dev/ide_workspace/golang-learning/internal/app/httpapp/`
-- J〜L: `/Users/saito_jp/dev/ide_workspace/golang-learning/internal/app/httpapp/modules/`
-- M〜U: `internal/handler`, `internal/service`, `internal/repository/memory`
+- REST専用: `cmd/api`, `internal/app/httpapp`, `internal/handler`, `internal/middleware`
+- gRPC専用: `cmd/grpc`, `internal/app/grpcapp`, `internal/gen`
+- 共通: `internal/service`, `internal/domain`, `internal/repository/*`
 
-### 4-2. リクエスト処理図（POST/GET共通）
+### 4-2. リクエスト処理図（RESTとgRPCの差分 + 共通）
 ```mermaid
 sequenceDiagram
-    participant Client as Client
-    participant MW as Recoverer
-    participant Router as ServeMux
-    participant H as Handler
-    participant S as Service
-    participant R as Repository
+    participant FE as Frontend Client(REST)
+    participant RESTMW as REST Middleware
+    participant RESTR as REST Route(method+path)
+    participant RESTH as REST Handler
+    participant SVC as Shared Service
+    participant REPO as Shared Repository
+    participant SVCC as Service Client(gRPC)
+    participant GRPCR as gRPC Endpoint(Service/Method)
+    participant GRPCS as gRPC Service Impl
 
-    Client->>MW: HTTP request
-    MW->>Router: pass through
-    Router->>H: route match (method + path)
-    H->>S: call usecase with context
-    S->>R: FindByID / Save
-    R-->>S: domain object or error
-    S-->>H: result
-    H-->>Client: JSON response (200/201/400/404/500)
+    FE->>RESTMW: HTTP request
+    RESTMW->>RESTR: route match + guard
+    RESTR->>RESTH: handler dispatch
+    RESTH->>SVC: usecase call
+    SVC->>REPO: FindByID / Save
+    REPO-->>SVC: domain object / error
+    SVC-->>RESTH: result
+    RESTH-->>FE: JSON response
 
-    Note over MW: panic時はrecoverして500 JSON
-    Note over H: domain errorをHTTPステータスへ変換
+    SVCC->>GRPCR: call learning.v1.*Service/*Method
+    GRPCR->>GRPCS: method dispatch
+    GRPCS->>SVC: same usecase call
+    SVC->>REPO: FindByID / Save
+    REPO-->>SVC: domain object / error
+    SVC-->>GRPCS: result
+    GRPCS-->>SVCC: protobuf response (grpc status)
+
+    Note over RESTMW,RESTH: REST個別（HTTP/JSON, middleware, path routing）
+    Note over GRPCR,GRPCS: gRPC個別（Service/Method routing, protobuf）
+    Note over SVC,REPO: REST/gRPC共通（業務ロジック・永続化）
 ```
 
 ## 5. 具体的データフロー

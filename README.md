@@ -8,6 +8,8 @@
 - ローカルで `go` コマンドを直接実行してもよいが、基本は `docker compose` 経由で実行する
 - DB あり構成を標準にする（Prisma / Eloquent + PostgreSQL の感覚に寄せる）
 - まずは API サーバ起動とヘルスチェックを最初のゴールにする
+- HTTP Route はフロントエンド向け API として扱う
+- 同じユースケースを gRPC Server でも公開し、サービス間通信は gRPC を使う
 
 ## 基本設定（.env）
 
@@ -15,6 +17,7 @@
 - `APP_VERSION`: バージョン（例: `0.1.0`）
 - `API_PREFIX`: API プレフィックス（例: `/api`）
 - `APP_PORT`: アプリポート（例: `8000`）
+- `GRPC_PORT`: gRPC ポート（例: `50051`）
 - `LOG_LEVEL`: `debug | info | warn | error`
 - `LOG_FORMAT`: `json | text`
 - `LOG_OUTPUT`: `stdout | file`
@@ -146,12 +149,46 @@ docker compose run --rm app
 curl http://127.0.0.1:8000/api/health
 ```
 
+5. gRPC サーバ起動（サービス間通信用）
+
+```bash
+docker compose run --rm grpc
+```
+
+## gRPC IF配布（公式ドキュメント）
+
+他システム向けの公式IFは `.proto` を正本として管理し、説明書は自動生成して配布します。
+
+- 正本: `api/proto/learning/v1/learning.proto`
+- 生成先: `docs/grpc_interface.md`
+
+生成コマンド:
+
+```bash
+sh scripts/gen-grpc-docs.sh
+```
+
+運用ルール:
+- `.proto` の `service/rpc/message/field` コメントを必ず更新してから生成する
+- PRでは `.proto` と `docs/grpc_interface.md` をセットでレビューする
+
+Node.js / PHP 比較:
+- Node.js: OpenAPI(JSON/YAML) を配布する運用に相当
+- PHP: Swagger/OpenAPI を生成して配布する運用に相当
+- Go(gRPC): `.proto` を契約書にして、Markdown/HTML を自動生成して配布
+
 ## よく使うコマンド（Node.js / PHP 感覚）
 
 - アプリ実行
 
 ```bash
 docker compose run --rm app /usr/local/go/bin/go run ./cmd/api
+```
+
+- gRPC サーバ実行
+
+```bash
+docker compose run --rm grpc /usr/local/go/bin/go run ./cmd/grpc
 ```
 
 - Go の依存解決

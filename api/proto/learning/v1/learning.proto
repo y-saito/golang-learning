@@ -1,0 +1,129 @@
+syntax = "proto3";
+
+// learning.v1 は golang-learning の社内サービス間通信用 API 契約です。
+// 本ファイルが唯一の正規インターフェース定義（source of truth）です。
+//
+// Node.js 比較:
+// - OpenAPI(JSON/YAML) を配布する運用に相当
+// PHP 比較:
+// - Swagger(OpenAPI) をチーム間契約として使う運用に相当
+package learning.v1;
+
+option go_package = "golang-learning/internal/gen/learning/v1;learningv1";
+
+import "google/protobuf/timestamp.proto";
+
+// UserService はユーザー情報の登録/参照を提供します。
+service UserService {
+  // CreateUser registers a new user.
+  // 想定エラー:
+  // - INVALID_ARGUMENT: id/name が空、またはドメインルール違反
+  rpc CreateUser(CreateUserRequest) returns (User);
+  // GetUser returns one user by unique id.
+  // 想定エラー:
+  // - INVALID_ARGUMENT: id が空
+  // - NOT_FOUND: 対象ユーザーが存在しない
+  rpc GetUser(GetUserRequest) returns (User);
+}
+
+// ProductService は商品情報の登録/参照を提供します。
+service ProductService {
+  // CreateProduct registers a new product.
+  // 想定エラー:
+  // - INVALID_ARGUMENT: フィールド不正（例: price_jpy <= 0）
+  rpc CreateProduct(CreateProductRequest) returns (Product);
+  // GetProduct returns one product by unique id.
+  // 想定エラー:
+  // - INVALID_ARGUMENT: id が空
+  // - NOT_FOUND: 対象商品が存在しない
+  rpc GetProduct(GetProductRequest) returns (Product);
+}
+
+// OrderService は受注情報の登録/参照を提供します。
+service OrderService {
+  // CreateOrder registers a new order.
+  // 想定エラー:
+  // - INVALID_ARGUMENT: フィールド不正（例: amount_jpy <= 0）
+  rpc CreateOrder(CreateOrderRequest) returns (Order);
+  // GetOrder returns one order by unique id.
+  // 想定エラー:
+  // - INVALID_ARGUMENT: id が空
+  // - NOT_FOUND: 対象受注が存在しない
+  rpc GetOrder(GetOrderRequest) returns (Order);
+}
+
+// User is the canonical user DTO for inter-service communication.
+message User {
+  // Business unique identifier. Example: "u-1"
+  string id = 1;
+  // Display name. Example: "Taro"
+  string name = 2;
+}
+
+// Product is the canonical product DTO for inter-service communication.
+message Product {
+  // Business unique identifier. Example: "p-1"
+  string id = 1;
+  // Product display name. Example: "Apple"
+  string name = 2;
+  // Product price in JPY. Must be positive. Example: 120
+  int64 price_jpy = 3;
+}
+
+// Order is the canonical order DTO for inter-service communication.
+message Order {
+  // Business unique identifier. Example: "o-1"
+  string id = 1;
+  // User identifier who owns this order. Example: "u-1"
+  string user_id = 2;
+  // Order amount in JPY. Must be positive. Example: 3200
+  int64 amount_jpy = 3;
+  // Server-side creation time in UTC.
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// CreateUserRequest defines the payload to create a user.
+message CreateUserRequest {
+  // Required. User id.
+  string id = 1;
+  // Required. User display name.
+  string name = 2;
+}
+
+// GetUserRequest defines the query key to fetch one user.
+message GetUserRequest {
+  // Required. User id.
+  string id = 1;
+}
+
+// CreateProductRequest defines the payload to create a product.
+message CreateProductRequest {
+  // Required. Product id.
+  string id = 1;
+  // Required. Product name.
+  string name = 2;
+  // Required. Price in JPY (> 0).
+  int64 price_jpy = 3;
+}
+
+// GetProductRequest defines the query key to fetch one product.
+message GetProductRequest {
+  // Required. Product id.
+  string id = 1;
+}
+
+// CreateOrderRequest defines the payload to create an order.
+message CreateOrderRequest {
+  // Required. Order id.
+  string id = 1;
+  // Required. User id.
+  string user_id = 2;
+  // Required. Amount in JPY (> 0).
+  int64 amount_jpy = 3;
+}
+
+// GetOrderRequest defines the query key to fetch one order.
+message GetOrderRequest {
+  // Required. Order id.
+  string id = 1;
+}
